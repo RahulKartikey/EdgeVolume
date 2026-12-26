@@ -228,19 +228,16 @@ class MainActivity : Activity(), AppUpdater.Listener {
             }
         }
 
-        val icon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_app_brand)
-            layoutParams = LinearLayout.LayoutParams(dp(32f), dp(32f)).apply {
-                marginEnd = dp(10f)
-            }
+        // Clean pure-text Dark/Light 'Edge Volume' wordmark (zero redundant icon!)
+        val wordmark = ImageView(this).apply {
+            setImageResource(R.drawable.ic_edgevolume_wordmark)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_START
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24f))
         }
 
-        val title = TextView(this).apply {
-            text = "Edge Volume"
-            setTextColor(palette.textPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        val spacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         }
 
         statusBadge = TextView(this).apply {
@@ -250,8 +247,8 @@ class MainActivity : Activity(), AppUpdater.Listener {
         }
 
         row.addView(menuBtn)
-        row.addView(icon)
-        row.addView(title)
+        row.addView(wordmark)
+        row.addView(spacer)
         row.addView(statusBadge)
         return row
     }
@@ -259,71 +256,71 @@ class MainActivity : Activity(), AppUpdater.Listener {
     private fun buildDrawerContent(): View {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20f), dp(22f), dp(20f), dp(18f))
+            setPadding(dp(20f), dp(24f), dp(20f), dp(18f))
         }
 
-        // Brand header inside drawer
+        // Clean flagship brand header: pure-text 'Edge Volume' wordmark + subtle version only
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(16f))
+            gravity = Gravity.BOTTOM
+            setPadding(0, dp(2f), 0, dp(14f))
         }
         brandRow.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_app_brand)
-            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)).apply {
-                marginEnd = dp(12f)
-            }
+            setImageResource(R.drawable.ic_edgevolume_wordmark)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_START
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24f))
         })
-        val brandMeta = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        brandMeta.addView(TextView(this).apply {
-            text = "Edge Volume"
-            setTextColor(palette.textPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        })
-        brandMeta.addView(TextView(this).apply {
-            text = "v${AppUpdater.installedVersionName(this@MainActivity)} · Pure Native"
+        brandRow.addView(TextView(this).apply {
+            text = "v${AppUpdater.installedVersionName(this@MainActivity)}"
             setTextColor(palette.textSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f)
             fontFeatureSettings = "tnum"
+            setPadding(dp(8f), 0, 0, dp(2f))
         })
-        brandRow.addView(brandMeta)
         col.addView(brandRow)
 
         col.addView(makeDivider(topMargin = 0f, bottomMargin = 10f))
 
-        // App Update item
-        val updateRow = makeDrawerItem("App Updates", "Tap to check GitHub Releases") {
+        // Clean single Updates row (no technical jargon, no License clutter!)
+        val updateRow = makeDrawerItem("Updates", "Up to date · v${AppUpdater.installedVersionName(this)}") {
             drawerHost.close()
             AppUpdater.checkNow(this, manual = true)
         }
         drawerUpdateSubtitle = updateRow.second
         col.addView(updateRow.first)
 
-        col.addView(makeDivider(topMargin = 2f, bottomMargin = 2f))
-
-        col.addView(makeDrawerItem("GitHub Repository", "RahulKartikey/EdgeVolume") {
-            drawerHost.close()
-            openExternalUrl("https://github.com/RahulKartikey/EdgeVolume")
-        }.first)
-
-        col.addView(makeDivider(topMargin = 2f, bottomMargin = 2f))
-
-        col.addView(makeDrawerItem("License", "MIT Open Source · Zero Ads") {
-            drawerHost.close()
-            openExternalUrl("https://github.com/RahulKartikey/EdgeVolume/blob/main/LICENSE")
-        }.first)
-
         // Spacer pushes credit cleanly to bottom of drawer
         col.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         })
 
-        col.addView(makeDivider(topMargin = 8f, bottomMargin = 12f))
-        col.addView(buildDrawerFooterCredit())
+        col.addView(makeDivider(topMargin = 8f, bottomMargin = 14f))
+
+        // Clean centered GitHub icon + Made with ♥ footer (matches Jamun flagship aesthetic!)
+        val footerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(2f))
+        }
+        footerRow.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_github)
+            setColorFilter(palette.textSecondary)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(palette.segmentBg)
+            }
+            val p = dp(7f)
+            setPadding(p, p, p, p)
+            layoutParams = LinearLayout.LayoutParams(dp(32f), dp(32f)).apply { marginEnd = dp(10f) }
+            setOnClickListener {
+                Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
+                drawerHost.close()
+                openExternalUrl("https://github.com/RahulKartikey/EdgeVolume")
+            }
+        })
+        footerRow.addView(buildDrawerFooterCredit())
+        col.addView(footerRow)
         return col
     }
 
@@ -773,11 +770,11 @@ class MainActivity : Activity(), AppUpdater.Listener {
         when (state.phase) {
             AppUpdatePhase.IDLE -> {
                 appUpdateCard.visibility = View.GONE
-                drawerUpdateSubtitle.text = "v$installed · Up to date (tap to check)"
+                drawerUpdateSubtitle.text = "Up to date · v$installed"
                 drawerUpdateSubtitle.setTextColor(palette.textSecondary)
             }
             AppUpdatePhase.CHECKING -> {
-                drawerUpdateSubtitle.text = "Checking GitHub Releases…"
+                drawerUpdateSubtitle.text = "Checking for updates…"
                 drawerUpdateSubtitle.setTextColor(palette.accent)
             }
             AppUpdatePhase.AVAILABLE -> {
