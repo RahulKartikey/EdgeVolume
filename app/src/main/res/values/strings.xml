@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Edge Volume</string>
+    <string name="tile_label">Volume</string>
+    <string name="notif_channel_name">Background service</string>
+    <string name="notif_channel_desc">Safe to turn off — Edge Volume keeps working in the background</string>
+    <string name="notif_title">Edge Volume active</string>
+</resources>
