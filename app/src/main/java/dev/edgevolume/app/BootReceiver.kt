@@ -17,6 +17,10 @@ class BootReceiver : BroadcastReceiver() {
         if (!prefs.startOnBoot || !prefs.serviceEnabled) return
         if (!Settings.canDrawOverlays(context)) return
 
-        OverlayService.start(context)
+        try {
+            OverlayService.start(context)
+        } catch (_: Throwable) {
+            // Android 12-15 strict OEMs may defer background FGS start until first unlock/launch
+        }
     }
 }

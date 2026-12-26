@@ -17,6 +17,7 @@ import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -366,12 +367,23 @@ class OverlayService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         handleIsBall = isBall
         try {
             windowManager.addView(view, lp)
+            applyGestureExclusion(view, w, h)
             val panelShowing = panelState != PanelState.HIDDEN && panelState != PanelState.PREPARING
             view.alpha = if (panelShowing) 0f else computeIdleAlpha()
             view.visibility = if (panelShowing) View.INVISIBLE else View.VISIBLE
         } catch (_: Throwable) {
             handleView = null
             handleParams = null
+        }
+    }
+
+    private fun applyGestureExclusion(view: View, w: Int, h: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                // Prevent Android 10-16 edge back-swipe gesture from fighting the floating volume handle
+                view.systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -409,6 +421,7 @@ class OverlayService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         try {
             windowManager.updateViewLayout(view, lp)
+            applyGestureExclusion(view, w, h)
         } catch (_: Throwable) {
             rebuildHandle()
         }

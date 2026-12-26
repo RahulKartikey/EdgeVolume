@@ -39,6 +39,7 @@ class MainActivity : Activity(), AppUpdater.Listener {
 
     private lateinit var statusBadge: TextView
     private lateinit var masterSwitch: Switch
+    private lateinit var drawerHost: DrawerHostView
 
     // App Update Card (shown ONLY when a newer Edge Volume release is available on GitHub)
     private lateinit var appUpdateCard: LinearLayout
@@ -48,7 +49,7 @@ class MainActivity : Activity(), AppUpdater.Listener {
     private lateinit var appUpdateDismiss: TextView
     private lateinit var appUpdateBarTrack: FrameLayout
     private lateinit var appUpdateBarFill: View
-    private lateinit var footerVersionView: TextView
+    private lateinit var drawerUpdateSubtitle: TextView
 
     // Shown ONLY when a permission is missing or legacy shade notification is still visible
     private lateinit var setupCard: LinearLayout
@@ -99,9 +100,32 @@ class MainActivity : Activity(), AppUpdater.Listener {
     }
 
     @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::drawerHost.isInitialized && drawerHost.isDrawerOpen()) {
+            drawerHost.close()
+            return
+        }
+        super.onBackPressed()
+    }
+
+    @Suppress("DEPRECATION")
     private fun configureSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         window.statusBarColor = palette.pageBg
         window.navigationBarColor = palette.pageBg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val ic = try {
                 window.decorView
@@ -140,31 +164,14 @@ class MainActivity : Activity(), AppUpdater.Listener {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(palette.pageBg)
             isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             clipToPadding = false
         }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val hPad = dp(18f)
-            setPadding(hPad, dp(12f), hPad, dp(14f))
-        }
-
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val sys = insets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-                )
-                v.setPadding(sys.left, sys.top, sys.right, sys.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(
-                    insets.systemWindowInsetLeft,
-                    insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight,
-                    insets.systemWindowInsetBottom
-                )
-            }
-            insets
+            setPadding(hPad, dp(10f), hPad, dp(10f))
         }
 
         root.addView(buildHeader())
@@ -172,22 +179,58 @@ class MainActivity : Activity(), AppUpdater.Listener {
         root.addView(buildMasterCard())
         root.addView(buildConditionalSetupCard())
         root.addView(buildControlsCard())
-        root.addView(buildFooterCredit())
 
         scroll.addView(root)
-        return scroll
+
+        drawerHost = DrawerHostView(this, palette, scroll, buildDrawerContent())
+        drawerHost.setOnApplyWindowInsetsListener { _, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val sys = insets.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                )
+                scroll.setPadding(sys.left, sys.top, sys.right, sys.bottom)
+                drawerHost.applyDrawerInsets(sys.left, sys.top, sys.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                val l = insets.systemWindowInsetLeft
+                @Suppress("DEPRECATION")
+                val t = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                val r = insets.systemWindowInsetRight
+                @Suppress("DEPRECATION")
+                val b = insets.systemWindowInsetBottom
+                scroll.setPadding(l, t, r, b)
+                drawerHost.applyDrawerInsets(l, t, b)
+            }
+            insets
+        }
+        return drawerHost
     }
 
     private fun buildHeader(): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2f), dp(2f), dp(2f), dp(12f))
+            setPadding(dp(0f), dp(2f), dp(2f), dp(11f))
+        }
+
+        val menuBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_menu)
+            setColorFilter(palette.textSecondary)
+            val p = dp(6f)
+            setPadding(dp(2f), p, dp(8f), p)
+            layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
+                marginEnd = dp(4f)
+            }
+            setOnClickListener {
+                Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
+                drawerHost.open()
+            }
         }
 
         val icon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
+            setImageResource(R.drawable.ic_app_brand)
+            layoutParams = LinearLayout.LayoutParams(dp(32f), dp(32f)).apply {
                 marginEnd = dp(10f)
             }
         }
@@ -195,7 +238,7 @@ class MainActivity : Activity(), AppUpdater.Listener {
         val title = TextView(this).apply {
             text = "Edge Volume"
             setTextColor(palette.textPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -206,10 +249,120 @@ class MainActivity : Activity(), AppUpdater.Listener {
             setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
         }
 
+        row.addView(menuBtn)
         row.addView(icon)
         row.addView(title)
         row.addView(statusBadge)
         return row
+    }
+
+    private fun buildDrawerContent(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20f), dp(22f), dp(20f), dp(18f))
+        }
+
+        // Brand header inside drawer
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(16f))
+        }
+        brandRow.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_app_brand)
+            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)).apply {
+                marginEnd = dp(12f)
+            }
+        })
+        val brandMeta = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        brandMeta.addView(TextView(this).apply {
+            text = "Edge Volume"
+            setTextColor(palette.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        })
+        brandMeta.addView(TextView(this).apply {
+            text = "v${AppUpdater.installedVersionName(this@MainActivity)} · Pure Native"
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            fontFeatureSettings = "tnum"
+        })
+        brandRow.addView(brandMeta)
+        col.addView(brandRow)
+
+        col.addView(makeDivider(topMargin = 0f, bottomMargin = 10f))
+
+        // App Update item
+        val updateRow = makeDrawerItem("App Updates", "Tap to check GitHub Releases") {
+            drawerHost.close()
+            AppUpdater.checkNow(this, manual = true)
+        }
+        drawerUpdateSubtitle = updateRow.second
+        col.addView(updateRow.first)
+
+        col.addView(makeDivider(topMargin = 2f, bottomMargin = 2f))
+
+        col.addView(makeDrawerItem("GitHub Repository", "RahulKartikey/EdgeVolume") {
+            drawerHost.close()
+            openExternalUrl("https://github.com/RahulKartikey/EdgeVolume")
+        }.first)
+
+        col.addView(makeDivider(topMargin = 2f, bottomMargin = 2f))
+
+        col.addView(makeDrawerItem("License", "MIT Open Source · Zero Ads") {
+            drawerHost.close()
+            openExternalUrl("https://github.com/RahulKartikey/EdgeVolume/blob/main/LICENSE")
+        }.first)
+
+        // Spacer pushes credit cleanly to bottom of drawer
+        col.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        })
+
+        col.addView(makeDivider(topMargin = 8f, bottomMargin = 12f))
+        col.addView(buildDrawerFooterCredit())
+        return col
+    }
+
+    private fun makeDrawerItem(
+        title: String,
+        subtitle: String,
+        onClick: () -> Unit
+    ): Pair<LinearLayout, TextView> {
+        val subTv = TextView(this).apply {
+            text = subtitle
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            fontFeatureSettings = "tnum"
+            setPadding(0, dp(2f), 0, 0)
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4f), dp(11f), dp(4f), dp(11f))
+            setOnClickListener {
+                Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
+                onClick()
+            }
+            addView(TextView(context).apply {
+                text = title
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            })
+            addView(subTv)
+        }
+        return row to subTv
+    }
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Throwable) {
+            Toast.makeText(this, "No browser found", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun buildMasterCard(): View {
@@ -581,13 +734,8 @@ class MainActivity : Activity(), AppUpdater.Listener {
         return appUpdateCard
     }
 
-    private fun buildFooterCredit(): View {
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8f), dp(5f), dp(8f), dp(6f))
-        }
-        wrap.addView(TextView(this).apply {
+    private fun buildDrawerFooterCredit(): View {
+        return TextView(this).apply {
             val prefix = "Made with "
             val heart = "♥"
             val suffix = " by "
@@ -617,21 +765,7 @@ class MainActivity : Activity(), AppUpdater.Listener {
             setTextColor(palette.textSecondary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
-        })
-        footerVersionView = TextView(this).apply {
-            text = "v${AppUpdater.installedVersionName(this@MainActivity)} · Check updates"
-            setTextColor(palette.textSecondary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.8f)
-            fontFeatureSettings = "tnum"
-            alpha = 0.78f
-            setPadding(dp(10f), dp(3f), dp(10f), dp(1f))
-            setOnClickListener {
-                Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
-                AppUpdater.checkNow(this@MainActivity, manual = true)
-            }
         }
-        wrap.addView(footerVersionView)
-        return wrap
     }
 
     override fun onAppUpdateChanged(state: AppUpdateState) {
@@ -639,10 +773,12 @@ class MainActivity : Activity(), AppUpdater.Listener {
         when (state.phase) {
             AppUpdatePhase.IDLE -> {
                 appUpdateCard.visibility = View.GONE
-                footerVersionView.text = "v$installed · Check updates"
+                drawerUpdateSubtitle.text = "v$installed · Up to date (tap to check)"
+                drawerUpdateSubtitle.setTextColor(palette.textSecondary)
             }
             AppUpdatePhase.CHECKING -> {
-                footerVersionView.text = "v$installed · Checking…"
+                drawerUpdateSubtitle.text = "Checking GitHub Releases…"
+                drawerUpdateSubtitle.setTextColor(palette.accent)
             }
             AppUpdatePhase.AVAILABLE -> {
                 val rel = state.release ?: return
@@ -654,7 +790,8 @@ class MainActivity : Activity(), AppUpdater.Listener {
                 appUpdateTitle.text = "Edge Volume v${rel.versionName} available"
                 val kb = if (rel.sizeBytes > 0L) "${(rel.sizeBytes / 1024L).coerceAtLeast(1L)} KB · " else ""
                 appUpdateMeta.text = "${kb}Tap to install in-app"
-                footerVersionView.text = "v$installed · Update ready"
+                drawerUpdateSubtitle.text = "v${rel.versionName} available · Tap to update"
+                drawerUpdateSubtitle.setTextColor(palette.accent)
             }
             AppUpdatePhase.DOWNLOADING -> {
                 val rel = state.release ?: return
