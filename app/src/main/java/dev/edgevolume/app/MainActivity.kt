@@ -2,6 +2,7 @@ package dev.edgevolume.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -51,12 +52,13 @@ class MainActivity : Activity(), AppUpdater.Listener {
     private lateinit var appUpdateBarFill: View
     private lateinit var drawerUpdateSubtitle: TextView
 
-    // Shown ONLY when a permission is missing or legacy shade notification is still visible
+    // Shown ONLY when a permission is missing or a shade notification hint is active
     private lateinit var setupCard: LinearLayout
     private lateinit var overlayRow: View
     private lateinit var batteryRow: View
     private lateinit var dndRow: View
     private var hideNotifRow: View? = null
+    private lateinit var overlayAlertRow: View
 
     private var suppressSwitchCallback = false
 
@@ -446,8 +448,8 @@ class MainActivity : Activity(), AppUpdater.Listener {
         setupCard.addView(batteryRow)
         setupCard.addView(dndRow)
 
-        // On Android 8-12 (e.g. Realme 6 Pro Android 11), channels start enabled.
-        // Give a 1-tap shortcut to hide the shade entry; Android 13/14+ hides it automatically!
+        // On Android 8-12 (e.g. Realme 6 Pro Android 11), our own channel starts enabled.
+        // Keep a 1-tap shortcut to hide it; on Android 13+ omitting POST_NOTIFICATIONS keeps it quiet.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             val row = makeMissingPermRow("Hide shade notification", "Turn off") {
                 openHideNotificationSettings()
@@ -456,7 +458,62 @@ class MainActivity : Activity(), AppUpdater.Listener {
             setupCard.addView(row)
         }
 
+        // On Android 8+ (especially 13/14/15+), Android System (pkg=android) posts a separate
+        // "displaying over other apps" ongoing alert that non-root apps cannot query.
+        overlayAlertRow = makeOverlayAlertRow()
+        setupCard.addView(overlayAlertRow)
+
         return setupCard
+    }
+
+    private fun makeOverlayAlertRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(9f), 0, dp(9f))
+            setOnClickListener {
+                Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
+                openOverlayAlertNotificationSettings()
+            }
+            addView(TextView(context).apply {
+                text = "Hide 'displaying over apps' alert"
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    marginEnd = dp(10f)
+                }
+            })
+            addView(TextView(context).apply {
+                text = "Done"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = dp(4f)
+                }
+                setOnClickListener {
+                    Haptics.perform(this@MainActivity, prefs, Haptics.Kind.TICK)
+                    prefs.overlayAlertHintDismissed = true
+                    refreshStatus()
+                }
+            })
+            addView(TextView(context).apply {
+                text = "Turn off"
+                setTextColor(palette.accent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(2f), dp(4f), 0, dp(4f))
+            })
+        }
     }
 
     private fun makeMissingPermRow(title: String, action: String, onClick: () -> Unit): LinearLayout {
@@ -824,7 +881,9 @@ class MainActivity : Activity(), AppUpdater.Listener {
         val ignoringBattery = isIgnoringBatteryOptimizations()
         val hasDnd = controller.hasDndAccess()
         val showHideNotif = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+            hasOverlay &&
             isShadeNotificationVisible()
+        val showOverlayAlert = hasOverlay && !prefs.overlayAlertHintDismissed
 
         suppressSwitchCallback = true
         masterSwitch.isChecked = prefs.serviceEnabled && hasOverlay
@@ -852,8 +911,10 @@ class MainActivity : Activity(), AppUpdater.Listener {
         batteryRow.visibility = if (ignoringBattery) View.GONE else View.VISIBLE
         dndRow.visibility = if (hasDnd) View.GONE else View.VISIBLE
         hideNotifRow?.visibility = if (showHideNotif) View.VISIBLE else View.GONE
+        overlayAlertRow.visibility = if (showOverlayAlert) View.VISIBLE else View.GONE
 
-        val anyVisible = !hasOverlay || !ignoringBattery || !hasDnd || showHideNotif
+        val anyVisible = !hasOverlay || !ignoringBattery || !hasDnd ||
+            showHideNotif || showOverlayAlert
         setupCard.visibility = if (anyVisible) View.VISIBLE else View.GONE
     }
 
@@ -951,6 +1012,136 @@ class MainActivity : Activity(), AppUpdater.Listener {
             } catch (_: Throwable) {
                 // Ignored
             }
+        }
+    }
+
+    private fun openOverlayAlertNotificationSettings() {
+        val isAndroid12Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val isSamsungOneUi14Plus =
+            Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
+        if (!isAndroid12Plus) {
+            launchOverlayAlertChannelSettings()
+            return
+        }
+
+        if (isSecureOverlaySettingsEnabled()) {
+            Toast.makeText(
+                this,
+                "Turn 'Allow notifications' OFF, then turn 'Allow screen overlays on Settings' back OFF",
+                Toast.LENGTH_LONG
+            ).show()
+            launchOverlayAlertChannelSettings()
+            return
+        }
+
+        if (isFinishing || isDestroyed) return
+        val baseMsg =
+            "On Android 12+, Settings hides overlays by default, so turning this alert off fails silently.\n\n" +
+                "1. Turn ON Developer options → 'Allow screen overlays on Settings'\n" +
+                "2. Return and tap 'Open setting' → turn 'Allow notifications' OFF\n" +
+                "3. Turn 'Allow screen overlays on Settings' back OFF (alert stays hidden)"
+        val msg = if (isSamsungOneUi14Plus) {
+            "$baseMsg\n\nIf you don't see a toggle: Settings → Notifications → Advanced settings → " +
+                "turn ON 'Manage notification categories for each app'."
+        } else {
+            baseMsg
+        }
+
+        val builder = AlertDialog.Builder(this)
+            .setTitle("Hide 'displaying over apps' alert")
+            .setMessage(msg)
+            .setNegativeButton("Cancel", null)
+
+        if (isDeveloperOptionsEnabled()) {
+            builder
+                .setPositiveButton("Developer options") { _, _ ->
+                    openDeveloperOptions()
+                }
+                .setNeutralButton("Open setting") { _, _ ->
+                    launchOverlayAlertChannelSettings()
+                }
+        } else {
+            builder.setPositiveButton("Open setting") { _, _ ->
+                launchOverlayAlertChannelSettings()
+            }
+        }
+        builder.show()
+    }
+
+    private fun isSecureOverlaySettingsEnabled(): Boolean {
+        return try {
+            Settings.Secure.getInt(contentResolver, "secure_overlay_settings", 0) == 1
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isDeveloperOptionsEnabled(): Boolean {
+        return try {
+            Settings.Global.getInt(
+                contentResolver,
+                Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+                0
+            ) == 1
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openDeveloperOptions() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Throwable) {
+                Toast.makeText(
+                    this,
+                    "Open Settings → Developer options",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun launchOverlayAlertChannelSettings() {
+        val channelId = "com.android.server.wm.AlertWindowNotification - $packageName"
+        try {
+            startActivity(
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, "android")
+                    putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                }
+            )
+            return
+        } catch (_: Throwable) {
+            // Fall back to Android System notification settings
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, "android")
+                }
+            )
+            return
+        } catch (_: Throwable) {
+            // Fall back to Android System app info
+        }
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:android")
+                )
+            )
+        } catch (_: Throwable) {
+            Toast.makeText(
+                this,
+                "Open Settings → Apps → Android System → Notifications",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 

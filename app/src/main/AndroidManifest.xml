@@ -75,7 +75,7 @@
 
         <provider
             android:name=".ApkFileProvider"
-            android:authorities="dev.edgevolume.app.updater"
+            android:authorities="${applicationId}.updater"
             android:exported="false"
             android:grantUriPermissions="true" />
 

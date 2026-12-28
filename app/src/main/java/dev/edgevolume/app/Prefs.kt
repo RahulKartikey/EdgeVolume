@@ -119,6 +119,10 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_LAST_MEDIA_VOL, -1)
         set(value) = sp.edit().putInt(KEY_LAST_MEDIA_VOL, value).apply()
 
+    var overlayAlertHintDismissed: Boolean
+        get() = sp.getBoolean(KEY_OVERLAY_ALERT_HINT_DISMISSED, false)
+        set(value) = sp.edit().putBoolean(KEY_OVERLAY_ALERT_HINT_DISMISSED, value).apply()
+
     fun resetPosition() {
         sp.edit()
             .putFloat(KEY_PORTRAIT_Y, 0.42f)
@@ -151,5 +155,6 @@ class Prefs(context: Context) {
         const val KEY_PORTRAIT_Y = "portrait_y"
         const val KEY_LANDSCAPE_Y = "landscape_y"
         const val KEY_LAST_MEDIA_VOL = "last_media_vol"
+        const val KEY_OVERLAY_ALERT_HINT_DISMISSED = "overlay_alert_hint_dismissed"
     }
 }

@@ -2,6 +2,7 @@ package dev.edgevolume.app
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -68,14 +69,13 @@ class ApkFileProvider : ContentProvider() {
     }
 
     companion object {
-        const val AUTHORITY = "dev.edgevolume.app.updater"
         const val UPDATES_DIR = "updates"
         const val APK_MIME = "application/vnd.android.package-archive"
 
-        fun uriFor(file: File): Uri =
+        fun uriFor(context: Context, file: File): Uri =
             Uri.Builder()
                 .scheme("content")
-                .authority(AUTHORITY)
+                .authority("${context.packageName}.updater")
                 .appendPath(UPDATES_DIR)
                 .appendPath(file.name)
                 .build()
