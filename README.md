@@ -1,23 +1,25 @@
 <div align="center">
 
+<img src="assets/edgevolume-banner.jpg" alt="Edge Volume — Silky. Tiny. Effortless." width="100%" />
+
 # Edge Volume
 
 **Silky 60/90/120/144Hz floating edge volume handle for Android.**  
-<sub>Pure Kotlin · Zero third-party dependencies · ~211 KB APK · Zero ads</sub>
+<sub>Pure Kotlin · Zero third-party dependencies · ~212 KB APK · Zero ads</sub>
 
 <br />
 
 <a href="https://github.com/RahulKartikey/EdgeVolume/releases/latest">
-  <img src="https://img.shields.io/github/v/release/RahulKartikey/EdgeVolume?style=flat-square&color=5CA4FF&label=Release" alt="Latest Release" />
+  <img src="https://img.shields.io/github/v/release/RahulKartikey/EdgeVolume?style=flat-square&color=22D3EE&label=Release" alt="Latest Release" />
 </a>
 <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-0F1115?style=flat-square&logo=android&logoColor=4ADE80" alt="Android 8.0+" />
 <img src="https://img.shields.io/badge/Kotlin-Pure%20Framework-0F1115?style=flat-square&logo=kotlin&logoColor=5CA4FF" alt="Pure Kotlin" />
-<img src="https://img.shields.io/badge/Size-~211%20KB-0F1115?style=flat-square" alt="~211 KB" />
+<img src="https://img.shields.io/badge/Size-~212%20KB-0F1115?style=flat-square" alt="~212 KB" />
 <img src="https://img.shields.io/badge/License-MIT-0F1115?style=flat-square" alt="MIT" />
 
 <br /><br />
 
-**[Download Latest APK](https://github.com/RahulKartikey/EdgeVolume/releases/latest)**
+**[Download Latest APK (`EdgeVolume.apk`)](https://github.com/RahulKartikey/EdgeVolume/releases/latest)**
 
 </div>
 
@@ -25,7 +27,7 @@
 
 ## Highlights
 
-- **Ultra-Lightweight (~211 KB)** — Zero Compose, zero AndroidX, zero third-party SDKs. Pure Kotlin + Android Framework APIs + GPU-accelerated `Canvas`.
+- **Ultra-Lightweight (~212 KB)** — Zero Compose, zero AndroidX, zero third-party SDKs. Pure Kotlin + Android Framework APIs + GPU-accelerated `Canvas`.
 - **Two Refined Styles** — Minimal **Edge Pill** or draggable **Assistive Ball**, left or right edge, adjustable size and idle opacity.
 - **Custom 4-Slider Volume Panel** — Smooth capsule sliders for Media, Ring, Alarm, and Call volume with tabular numbers and DND-aware silent mode.
 - **Android 10–16 Gesture & Cutout Safe** — Uses `setSystemGestureExclusionRects` so edge gestures never fight the handle, plus full display-cutout safety and OEM boot resilience across Samsung, Pixel, OnePlus, Xiaomi, Realme, Vivo, Nothing, and Motorola.
@@ -75,5 +77,5 @@ Licensed under the [MIT License](LICENSE).
 ---
 
 <div align="center">
-<sub>Made with ♥ by <b>Rahul Kartikey</b></sub>
+<sub>Made with ♥ by <b><a href="https://github.com/RahulKartikey">Rahul Kartikey</a></b></sub>
 </div>
